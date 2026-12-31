@@ -3,6 +3,7 @@ const { protect, admin } = require('../middleware/authAdminMiddleware');
 const controller = require('../controllers/orderController');
 
 router.get('/', protect, controller.getOrders);
+router.get('/:id/invoice', protect, controller.downloadInvoice);
 router.get('/:id', protect, controller.getOrderById);
 router.post('/', protect, controller.createOrder);
 router.post('/:id/invoice', protect, admin, controller.sendInvoice);

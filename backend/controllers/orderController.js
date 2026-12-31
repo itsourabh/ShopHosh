@@ -6,9 +6,14 @@ const User = require('../model/User');
 const sendEmail = require('../utils/sendMail');
 const sendSms = require('../utils/sendSms');
 const sendOrderInvoice = require('../utils/sendOrderInvoice');
+const generateInvoicePdf = require('../utils/invoicePdf');
 
 const createOrder = async (req, res) => {
     try {
+        const paymentMethod = req.body?.paymentMethod || 'razorpay';
+        if (!['razorpay', 'cash_on_delivery'].includes(paymentMethod)) {
+            return res.status(400).json({ message: 'Invalid payment method' });
+        }
         const shippingAddress = String(req.body?.shippingAddress || req.user.address || '').trim();
         if (!shippingAddress) return res.status(400).json({ message: 'A shipping address is required' });
         const cart = await Cart.findOne({ user: req.user._id }).populate('items.product');
@@ -21,7 +26,23 @@ const createOrder = async (req, res) => {
             items.push({ product: product._id, name: product.name, unitPrice: product.price, quantity: entry.quantity });
         }
         const total = items.reduce((sum, item) => sum + item.unitPrice * item.quantity, 0);
-        const order = await Order.create({ user: req.user._id, items, total, shippingAddress });
+        const order = await Order.create({ user: req.user._id, items, total, shippingAddress, paymentMethod });
+        let payment;
+        if (paymentMethod === 'cash_on_delivery') {
+            try {
+                payment = await Payment.create({
+                    order: order._id,
+                    user: req.user._id,
+                    amount: order.total,
+                    currency: 'INR',
+                    method: 'cash_on_delivery',
+                    status: 'pending'
+                });
+            } catch (error) {
+                await order.deleteOne();
+                throw error;
+            }
+        }
         cart.items = [];
         await cart.save();
         return res.status(201).json(order);
@@ -71,12 +92,42 @@ const getOrderById = async (req, res) => {
     }
 };
 
+const downloadInvoice = async (req, res) => {
+    try {
+        const order = await Order.findById(req.params.id)
+            .populate('user', 'name email address mobileNumber');
+        if (!order) return res.status(404).json({ message: 'Order not found' });
+        if (!order.user) return res.status(404).json({ message: 'Customer not found' });
+        if (order.user._id.toString() !== req.user._id.toString() && req.user.role !== 'admin') {
+            return res.status(403).json({ message: 'Not allowed' });
+        }
+        if (order.paymentMethod !== 'cash_on_delivery'
+            && order.paymentStatus !== 'paid'
+            && order.paymentId !== 'completed') {
+            return res.status(409).json({ message: 'An invoice is available after payment or for cash-on-delivery orders.' });
+        }
+
+        const payment = await Payment.findOne({ order: order._id }).sort({ createdAt: -1 });
+        const invoice = await generateInvoicePdf(order, order.user, payment);
+        res.set({
+            'Content-Type': 'application/pdf',
+            'Content-Disposition': `attachment; filename="ShopHosh-Invoice-${order._id}.pdf"`,
+            'Cache-Control': 'private, no-store'
+        });
+        return res.send(invoice);
+    } catch (error) {
+        if (error.name === 'CastError') return res.status(400).json({ message: 'Invalid order ID' });
+        console.error('Invoice PDF generation failed:', error.message);
+        return res.status(500).json({ message: 'Unable to generate invoice PDF' });
+    }
+};
+
 const sendInvoice = async (req, res) => {
     try {
         const order = await Order.findById(req.params.id)
-            .populate('user', 'name email address');
+            .populate('user', 'name email address mobileNumber');
         if (!order) return res.status(404).json({ message: 'Order not found' });
-        if (order.paymentStatus !== 'paid' && order.paymentId !== 'completed') {
+        if (order.paymentStatus !== 'paid' && order.paymentId !== 'completed' && order.paymentMethod !== 'cash_on_delivery') {
             return res.status(409).json({ message: 'An invoice can only be sent for a paid order.' });
         }
 
@@ -206,4 +257,4 @@ const deleteOrder = async (req, res) => {
     }
 }
 
-module.exports = { createOrder, getOrders, getOrderById, sendInvoice, sendOrderConfirmationEmail, updateOrderStatus, updateOrderPaymentStatus, deleteOrder };
+module.exports = { createOrder, getOrders, getOrderById, downloadInvoice, sendInvoice, sendOrderConfirmationEmail, updateOrderStatus, updateOrderPaymentStatus, deleteOrder };

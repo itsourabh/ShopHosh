@@ -14,6 +14,9 @@ const createPayment = async (req, res) => {
     try {
         const order = await Order.findOne({ _id: orderId, user: req.user._id });
         if (!order) return res.status(404).json({ message: 'Order not found' });
+        if (order.paymentMethod === 'cash_on_delivery') {
+            return res.status(409).json({ message: 'This order is set for cash on delivery.' });
+        }
         if (order.paymentId === 'completed') {
             return res.status(409).json({ message: 'This order has already been paid' });
         }
@@ -113,8 +116,8 @@ const verifyPayment = async (req, res) => {
                 await sendOrderInvoice(order, payment);
                 invoiceEmailStatus = 'sent';
             } catch (emailError) {
-                invoiceEmailError = emailError.message || 'Invoice email could not be sent.';
-                console.error('Invoice email failed:', invoiceEmailError);
+                invoiceEmailError = 'Your payment was verified, but the invoice email could not be sent. Please contact support.';
+                console.error('Invoice email failed:', emailError.message);
             }
         }
 

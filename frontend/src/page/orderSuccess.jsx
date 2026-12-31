@@ -18,6 +18,8 @@ const OrderSuccess = () => {
   const [order, setOrder] = useState(null);
   const [loading, setLoading] = useState(Boolean(orderId));
   const [error, setError] = useState('');
+  const [invoiceLoading, setInvoiceLoading] = useState(false);
+  const [invoiceError, setInvoiceError] = useState('');
   const isStudentDemo = searchParams.get('demo') === '1' || location.state?.studentOrderSuccess;
 
   useEffect(() => {
@@ -44,21 +46,52 @@ const OrderSuccess = () => {
     return () => { active = false; };
   }, [orderId, user?.token]);
 
+  const downloadInvoice = async () => {
+    setInvoiceLoading(true);
+    setInvoiceError('');
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/orders/${orderId}/invoice`, {
+        headers: { Authorization: `Bearer ${user.token}` }
+      });
+      if (!response.ok) {
+        const data = await response.json().catch(() => ({}));
+        throw new Error(data.message || 'Unable to download invoice PDF.');
+      }
+
+      const invoiceUrl = window.URL.createObjectURL(await response.blob());
+      const link = document.createElement('a');
+      link.href = invoiceUrl;
+      link.download = `ShopHosh-Invoice-${orderId}.pdf`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => window.URL.revokeObjectURL(invoiceUrl), 1000);
+    } catch (requestError) {
+      setInvoiceError(requestError.message || 'Unable to download invoice PDF.');
+    } finally {
+      setInvoiceLoading(false);
+    }
+  };
+
   if (!user?.token) return <Navigate to="/login" replace state={{ from: location.pathname }} />;
 
   const isPaid = order?.paymentStatus === 'paid'
     || order?.paymentId === 'completed'
     || location.state?.paymentSuccess;
+  const isCashOnDelivery = order?.paymentMethod === 'cash_on_delivery'
+    || location.state?.cashOnDelivery;
 
   return (
     <main className="order-success-page">
       <section className="order-success-card" aria-labelledby="order-success-title">
         <div className={`order-success-mark${isPaid ? ' order-success-mark--paid' : ''}`} aria-hidden="true">✓</div>
         <span className="order-success-eyebrow">ShopHosh order update</span>
-        <h1 id="order-success-title">{isPaid ? 'Payment complete' : isStudentDemo ? 'Student demo order created' : 'Order placed'}</h1>
+        <h1 id="order-success-title">{isPaid ? 'Payment complete' : isCashOnDelivery ? 'Cash-on-delivery order placed' : isStudentDemo ? 'Student demo order created' : 'Order placed'}</h1>
         <p className="order-success-message">
           {isPaid
             ? 'Your payment was verified and your order is confirmed.'
+            : isCashOnDelivery
+              ? 'Your order is confirmed. Download your invoice below and pay the delivery agent when it arrives.'
             : isStudentDemo
               ? 'No payment was collected. This classroom demo order is saved with payment pending.'
               : 'Your order is saved. Payment is still pending.'}
@@ -73,12 +106,14 @@ const OrderSuccess = () => {
             <div><span>Shipping address</span><strong>{order.shippingAddress || 'No shipping address saved'}</strong></div>
             {order.trackingId && <div><span>Carrier tracking ID</span><strong>{order.trackingId}</strong></div>}
           </>}
-          {location.state?.invoiceEmailStatus === 'sent' && <p className="order-success-message">Your PDF invoice was emailed to {user.email}.</p>}
-          {location.state?.invoiceEmailError && <p className="order-success-error" role="alert">{location.state.invoiceEmailError}</p>}
+          {invoiceError && <p className="order-success-error" role="alert">{invoiceError}</p>}
           {error && <p className="order-success-error" role="status">{error} You can still check the order in My orders.</p>}
         </div>}
 
         <div className="order-success-actions">
+          {isCashOnDelivery && order && <button className="order-success-secondary" type="button" onClick={downloadInvoice} disabled={invoiceLoading}>
+            {invoiceLoading ? 'Preparing invoice…' : 'Download invoice PDF'}
+          </button>}
           <Link className="order-success-primary" to="/orders">Track my order</Link>
           <Link className="order-success-secondary" to="/shop">Continue shopping</Link>
         </div>

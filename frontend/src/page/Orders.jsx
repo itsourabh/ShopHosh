@@ -126,6 +126,7 @@ const Orders = () => {
 
                 <footer className="customer-order-card__footer">
                   <span className={`order-payment order-payment--${paymentStatus}`}>Payment: {paymentStatus === 'paid' ? 'Paid' : paymentStatus}</span>
+                  {order.paymentMethod === 'cash_on_delivery' && <span className="customer-order-card__status">Method: Cash on delivery</span>}
                   <span className="customer-order-card__status">Status: {status}</span>
                   {canRemove && <button className="customer-order-remove" type="button" disabled={removingOrderId === order._id} onClick={() => removeOrder(order)}>{removingOrderId === order._id ? 'Removing…' : 'Remove order'}</button>}
                 </footer>

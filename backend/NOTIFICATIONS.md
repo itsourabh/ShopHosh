@@ -1,6 +1,6 @@
 # Order invoices and shipping notifications
 
-After Razorpay verifies a payment, ShopHosh emails the customer a PDF invoice. When an admin saves a carrier tracking ID and marks the order shipped, ShopHosh emails and texts the tracking ID.
+After Razorpay verifies an online payment, ShopHosh emails the customer a PDF invoice. For cash-on-delivery orders, the customer can download the PDF invoice from the order confirmation page; it marks the total due on delivery. When an admin saves a carrier tracking ID and marks the order shipped, ShopHosh emails and texts the tracking ID.
 
 Admins can also resend a PDF invoice from the paid order card in Admin → Orders.
 

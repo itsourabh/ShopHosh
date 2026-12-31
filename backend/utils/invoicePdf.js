@@ -87,8 +87,17 @@ const generateInvoicePdf = (order, user, payment) => new Promise((resolve, rejec
     document.fillColor(dark).font('Helvetica').fontSize(9).text(formatDate(order.createdAt), margin, leftY + 13);
     leftY += 34;
     document.fillColor(muted).font('Helvetica-Bold').fontSize(8).text('PAYMENT', margin, leftY);
+    const isCashOnDelivery = order.paymentMethod === 'cash_on_delivery'
+        || payment?.method === 'cash_on_delivery';
+    const isPaid = order.paymentStatus === 'paid' || order.paymentId === 'completed'
+        || payment?.status === 'paid';
+    const paymentDescription = isCashOnDelivery
+        ? isPaid ? 'Cash on delivery - paid' : 'Cash on delivery - due on delivery'
+        : isPaid
+            ? `Paid${payment?.razorpayPaymentId ? ` - ${payment.razorpayPaymentId}` : ''}`
+            : 'Pending';
     document.fillColor(dark).font('Helvetica').fontSize(9)
-        .text(`Paid${payment?.razorpayPaymentId ? ` · ${payment.razorpayPaymentId}` : ''}`, margin, leftY + 13, { width: 245 });
+        .text(paymentDescription, margin, leftY + 13, { width: 245 });
 
     const billWidth = 220;
     const billX = pageWidth - margin - billWidth;
@@ -164,7 +173,8 @@ const generateInvoicePdf = (order, user, payment) => new Promise((resolve, rejec
     document.fillColor(dark).text(formatCurrency(subtotal), valueX + 78, y, { width: 54, align: 'right' });
     y += 19;
     document.moveTo(valueX, y - 5).lineTo(pageWidth - margin, y - 5).lineWidth(0.7).stroke('#8b999f');
-    document.fillColor(dark).font('Helvetica-Bold').fontSize(10).text('Total paid', valueX, y, { width: 78 });
+    document.fillColor(dark).font('Helvetica-Bold').fontSize(10)
+        .text(isCashOnDelivery && !isPaid ? 'Total due' : 'Total paid', valueX, y, { width: 78 });
     document.fillColor(blue).text(formatCurrency(order.total), valueX + 78, y, { width: 54, align: 'right' });
 
     drawFooter();

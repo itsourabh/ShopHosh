@@ -57,6 +57,7 @@ const YourCart = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const [paying, setPaying] = useState(false);
+  const [placingCodOrder, setPlacingCodOrder] = useState(false);
   const [creatingDemoOrder, setCreatingDemoOrder] = useState(false);
   const [checkoutError, setCheckoutError] = useState('');
   const [shippingAddress, setShippingAddress] = useState('');
@@ -84,7 +85,7 @@ const YourCart = () => {
       navigate('/login', { state: { from: '/cart' } });
       return;
     }
-    if (!cartItems.length || paying) return;
+    if (!cartItems.length || paying || placingCodOrder || creatingDemoOrder) return;
     if (!shippingAddress.trim()) {
       setCheckoutError('Add a shipping address before checkout.');
       return;
@@ -106,7 +107,7 @@ const YourCart = () => {
       });
       const order = await apiRequest('/api/orders', user.token, {
         method: 'POST',
-        body: JSON.stringify({ shippingAddress: shippingAddress.trim() })
+        body: JSON.stringify({ shippingAddress: shippingAddress.trim(), paymentMethod: 'razorpay' })
       });
       const payment = await apiRequest('/api/payment', user.token, {
         method: 'POST',
@@ -156,12 +157,56 @@ const YourCart = () => {
     }
   };
 
+  const handleCashOnDelivery = async () => {
+    if (!user?.token) {
+      navigate('/login', { state: { from: '/cart' } });
+      return;
+    }
+    if (!cartItems.length || paying || placingCodOrder || creatingDemoOrder) return;
+    if (!shippingAddress.trim()) {
+      setCheckoutError('Add a shipping address before placing your order.');
+      return;
+    }
+
+    setPlacingCodOrder(true);
+    setCheckoutError('');
+    try {
+      await apiRequest('/api/cart', user.token, {
+        method: 'PUT',
+        body: JSON.stringify({
+          items: cartItems.map((item) => ({
+            productId: item.id || item._id,
+            quantity: item.quantity
+          }))
+        })
+      });
+      const order = await apiRequest('/api/orders', user.token, {
+        method: 'POST',
+        body: JSON.stringify({
+          shippingAddress: shippingAddress.trim(),
+          paymentMethod: 'cash_on_delivery'
+        })
+      });
+      dispatch(clearCart());
+      navigate(`/order-success/${order._id}`, {
+        replace: true,
+        state: {
+          cashOnDelivery: true
+        }
+      });
+    } catch (error) {
+      setCheckoutError(error.message || 'Could not place your cash-on-delivery order.');
+    } finally {
+      setPlacingCodOrder(false);
+    }
+  };
+
   const handleStudentCheckout = async () => {
     if (!user?.token) {
       navigate('/login', { state: { from: '/cart' } });
       return;
     }
-    if (!cartItems.length || paying || creatingDemoOrder) return;
+    if (!cartItems.length || paying || placingCodOrder || creatingDemoOrder) return;
     if (!shippingAddress.trim()) {
       setCheckoutError('Add a shipping address before creating the demo order.');
       return;
@@ -288,7 +333,7 @@ const YourCart = () => {
               <span>Total</span>
               <strong>{formatPrice(subtotal)}</strong>
             </div>
-            <p className="cart-summary__note">Secure checkout is provided by Razorpay. Shipping is calculated separately if applicable.</p>
+            <p className="cart-summary__note">Choose a payment method. Shipping is calculated separately if applicable.</p>
             <label className="cart-shipping-address">
               <span>Shipping address</span>
               <textarea
@@ -302,13 +347,16 @@ const YourCart = () => {
               <small>This address will be saved with your order.</small>
             </label>
             {checkoutError && <p className="cart-checkout-error" role="alert">{checkoutError}</p>}
-            <button className="cart-pay-button" type="button" onClick={handleProceedToPay} disabled={paying}>
-              {paying ? 'Preparing secure checkout…' : 'Proceed to pay'}
+            <button className="cart-pay-button" type="button" onClick={handleProceedToPay} disabled={paying || placingCodOrder || creatingDemoOrder}>
+              {paying ? 'Preparing secure checkout…' : 'Pay online with Razorpay'}
+            </button>
+            <button className="cart-pay-button cart-pay-button--secondary" type="button" onClick={handleCashOnDelivery} disabled={paying || placingCodOrder || creatingDemoOrder}>
+              {placingCodOrder ? 'Placing order…' : 'Cash on delivery'}
             </button>
             {studentCheckoutEnabled && user?.token && (
               <div className="cart-student-checkout">
                 <span>For classroom demos</span>
-                <button className="cart-demo-button" type="button" onClick={handleStudentCheckout} disabled={paying || creatingDemoOrder}>
+                <button className="cart-demo-button" type="button" onClick={handleStudentCheckout} disabled={paying || placingCodOrder || creatingDemoOrder}>
                   {creatingDemoOrder ? 'Creating demo order…' : 'Place student demo order (no payment)'}
                 </button>
               </div>

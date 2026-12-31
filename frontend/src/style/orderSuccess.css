@@ -125,6 +125,16 @@
   text-decoration: none;
 }
 
+.order-success-actions button {
+  cursor: pointer;
+  font: inherit;
+}
+
+.order-success-actions button:disabled {
+  cursor: wait;
+  opacity: 0.7;
+}
+
 .order-success-primary {
   background: #347454;
   color: #fff;

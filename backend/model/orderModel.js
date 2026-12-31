@@ -14,6 +14,7 @@ const orderSchema = new mongoose.Schema({
     shippingAddress: { type: String, trim: true, maxlength: 1000, default: '' },
     status: { type: String, enum: ['pending', 'processing', 'shipping', 'shipped', 'delivered', 'cancelled'], default: 'pending' },
     paymentStatus: { type: String, enum: ['pending', 'processing', 'paid', 'failed', 'refunded'], default: 'pending' },
+    paymentMethod: { type: String, enum: ['razorpay', 'cash_on_delivery'], default: 'razorpay' },
     paymentId: { type: String, enum: ['pending', 'completed', 'failed'], default: 'pending' },
     trackingId: { type: String, trim: true, maxlength: 120, default: '' },
     invoiceEmailSentAt: { type: Date },

@@ -330,6 +330,20 @@
   background: #286344;
 }
 
+.cart-pay-button--secondary {
+  margin-top: 10px;
+  border-color: #d7e3d8;
+  background: #fff;
+  box-shadow: none;
+  color: #347454;
+}
+
+.cart-pay-button--secondary:hover:not(:disabled) {
+  border-color: #b8d0bc;
+  background: #f5faf6;
+  color: #286344;
+}
+
 .cart-pay-button:disabled {
   cursor: wait;
   opacity: 0.7;
