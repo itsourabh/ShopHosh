@@ -1,16 +1,19 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import '../style/footer.css';
+import { useSiteSettings } from '../context/SiteSettingsContext';
 
-const Footer = () => (
+const Footer = () => {
+  const settings = useSiteSettings();
+  return (
   <footer className="site-footer">
     <div className="site-footer__main">
       <div className="site-footer__brand-block">
         <Link className="site-footer__brand" to="/" aria-label="ShopHosh home">
           <span className="site-footer__brand-mark" aria-hidden="true">H</span>
-          <span>ShopHosh</span>
+          <span>{settings.siteName || 'ShopHosh'}</span>
         </Link>
-        <p>Thoughtful finds for the little moments that make every day.</p>
+        <p>{settings.metaDescription}</p>
       </div>
 
       <div className="site-footer__column">
@@ -23,21 +26,25 @@ const Footer = () => (
       <div className="site-footer__column">
         <h2>Help</h2>
         <Link to="/about">About us</Link>
+        <Link to="/contact">Contact</Link>
         <Link to="/return-policy">Return policy</Link>
         <Link to="/disclaimer">Disclaimer</Link>
       </div>
 
       <div className="site-footer__note">
         <span className="site-footer__eyebrow">A little note</span>
-        <p>Good things, picked with care and delivered to your door.</p>
+        <p>{settings.siteTagline}</p>
+        {settings.contactEmail && <a href={`mailto:${settings.contactEmail}`}>{settings.contactEmail}</a>}
+        {settings.contactPhone && <a href={`tel:${settings.contactPhone}`}>{settings.contactPhone}</a>}
       </div>
     </div>
 
     <div className="site-footer__bottom">
-      <span>© {new Date().getFullYear()} ShopHosh. All rights reserved.</span>
+      <span>© {new Date().getFullYear()} {settings.siteName || 'ShopHosh'}. All rights reserved.</span>
       <span>Made for everyday living.</span>
     </div>
   </footer>
-);
+  );
+};
 
 export default Footer;

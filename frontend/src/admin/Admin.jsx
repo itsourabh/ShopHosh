@@ -7,6 +7,25 @@ import '../style/Admin.css';
 const emptyProduct = { name: '', description: '', category: '', price: '', stock: '', imageUrl: '' };
 const emptyAccount = { name: '', email: '', password: '', role: 'user' };
 const emptyAd = { title: '', message: '', discountPercent: '', discountCode: '', active: true };
+const emptySiteSettings = {
+  siteName: 'ShopHosh',
+  siteTagline: 'Good finds, every day.',
+  metaDescription: 'Thoughtful finds for the little moments that make every day.',
+  aboutHeading: 'Good finds, every day.',
+  aboutContent: 'ShopHosh brings together useful everyday products and thoughtful finds for your home, work, and the people you care about.',
+  aboutExtra: 'We want it to be easy to explore products, compare the details, and keep track of the things you like.',
+  contactHeading: 'Contact us',
+  contactContent: 'Questions about an order or product? Contact our team and include your order number if you have one.',
+  contactEmail: '',
+  contactPhone: '',
+  invoiceEmail: '',
+  invoicePhone: '',
+  returnPolicy: 'Return eligibility, the return window, and item condition requirements can vary by product. Please review the product listing and contact us for help with a return.',
+  disclaimer: 'Product details, prices, images, and availability may change. Please review the information shown at checkout before ordering. Payments and other features may rely on third-party services.',
+  upiId: '',
+  upiPayeeName: '',
+  upiInstructions: 'Pay using the UPI ID above, then enter the transaction reference to place your order. Payment is confirmed after admin verification.'
+};
 const money = (amount) => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 2 }).format(Number(amount) || 0);
 const orderStages = [
   { id: 'pending', label: 'Placed' },
@@ -50,6 +69,7 @@ const Admin = () => {
   const [editProductImageFile, setEditProductImageFile] = useState(null);
   const [accountForm, setAccountForm] = useState(emptyAccount);
   const [adForm, setAdForm] = useState(emptyAd);
+  const [siteSettings, setSiteSettings] = useState(emptySiteSettings);
   const [editingAd, setEditingAd] = useState(null);
   const [editingAccount, setEditingAccount] = useState(null);
   const [editForm, setEditForm] = useState({ name: '', email: '', role: 'user', password: '' });
@@ -64,12 +84,13 @@ const Admin = () => {
     setLoading(true);
     setError('');
     try {
-      const [productData, userData, analyticsResult, orderData, adData] = await Promise.all([
+      const [productData, userData, analyticsResult, orderData, adData, settingsData] = await Promise.all([
         request('/api/products', user.token),
         request('/api/auth/user', user.token),
         request('/api/analytics/summary', user.token),
         request('/api/orders?all=true', user.token),
-        request('/api/ads/admin', user.token)
+        request('/api/ads/admin', user.token),
+        request('/api/site-settings', user.token)
       ]);
       setProducts(Array.isArray(productData) ? productData : []);
       setUsers(Array.isArray(userData) ? userData : []);
@@ -77,6 +98,7 @@ const Admin = () => {
       setOrders(Array.isArray(orderData) ? orderData : []);
       setTrackingEdits(Object.fromEntries((Array.isArray(orderData) ? orderData : []).map((order) => [order._id, order.trackingId || ''])));
       setAds(Array.isArray(adData) ? adData : []);
+      setSiteSettings({ ...emptySiteSettings, ...settingsData });
       setStockEdits(Object.fromEntries((Array.isArray(productData) ? productData : []).map((item) => [item._id, item.stock])));
     } catch (requestError) {
       setError(requestError.message || 'Unable to load the admin dashboard.');
@@ -370,7 +392,10 @@ const Admin = () => {
         body: JSON.stringify(body)
       });
       await loadDashboard();
-      setNotice(result.message || `${field === 'payment' ? 'Payment' : 'Order'} status updated.`);
+      setNotice(result.invoiceEmail === 'sent'
+        ? 'Payment verified and invoice emailed to the customer.'
+        : result.message || `${field === 'payment' ? 'Payment' : 'Order'} status updated.`);
+      if (result.invoiceEmailError) setError(result.invoiceEmailError);
       if (result.notificationErrors?.length) setError(result.notificationErrors.join(' '));
     } catch (requestError) {
       setError(requestError.message || 'Unable to update order.');
@@ -394,6 +419,25 @@ const Admin = () => {
     }
   };
 
+  const saveSiteSettings = async (event) => {
+    event.preventDefault();
+    setBusy('save-site-settings');
+    setError('');
+    setNotice('');
+    try {
+      const result = await request('/api/site-settings', user.token, {
+        method: 'PUT',
+        body: JSON.stringify(siteSettings)
+      });
+      setSiteSettings({ ...emptySiteSettings, ...result.settings });
+      setNotice(result.message || 'Store settings saved.');
+    } catch (requestError) {
+      setError(requestError.message || 'Unable to save store settings.');
+    } finally {
+      setBusy('');
+    }
+  };
+
   const tabs = [
     ['overview', 'Overview'],
     ['products', 'Products'],
@@ -402,7 +446,8 @@ const Admin = () => {
     ['accounts', 'Accounts'],
     ['new-account', 'Add account'],
     ['ads', 'Ads'],
-    ['analytics', 'Analytics']
+    ['analytics', 'Analytics'],
+    ['site-settings', 'Website settings']
   ];
 
   return (
@@ -503,6 +548,7 @@ const Admin = () => {
                     {order.status === 'cancelled' ? <p className="admin-order-cancelled">Order cancelled</p> : <ol className="admin-order-track">{orderStages.map((stage, index) => { const currentIndex = orderStages.findIndex((item) => item.id === order.status); return <li key={stage.id} className={index <= currentIndex ? 'is-complete' : ''}><span>{index < currentIndex ? '✓' : index + 1}</span><small>{stage.label}</small></li>; })}</ol>}
                     <div className="admin-order-customer"><div><span>Customer</span><strong>{customer.name || 'Customer details unavailable'}</strong></div><div><span>Email</span><strong>{customer.email || '—'}</strong></div><div><span>Mobile</span><strong>{customer.mobileNumber || '—'}</strong></div><div className="admin-order-customer__address"><span>Shipping address</span><strong>{order.shippingAddress || customer.address || 'No shipping address saved'}</strong></div></div>
                     <div className="admin-order-items"><h4>Items purchased</h4>{(order.items || []).map((item, index) => <div className="admin-order-item" key={`${item.product || item.name}-${index}`}><div><strong>{item.name}</strong><span>{item.quantity} × {money(item.unitPrice)}</span></div><strong>{money((Number(item.unitPrice) || 0) * (Number(item.quantity) || 0))}</strong></div>)}</div>
+                    {order.paymentMethod === 'upi_manual' && <div className="admin-order-customer"><div><span>Manual UPI payment reference</span><strong>{order.paymentReference || 'Not provided'}</strong></div><div><span>Payment review</span><strong>{paymentStatus === 'paid' ? 'Verified' : 'Verify in your UPI account before marking paid'}</strong></div></div>}
                     <div className="admin-order-tracking-controls">
                       <label htmlFor={`tracking-${order._id}`}>Carrier tracking ID</label>
                       <div>
@@ -557,6 +603,36 @@ const Admin = () => {
                 </form>
                 <div className="admin-section__heading admin-ads-list-heading"><div><span className="admin-section__eyebrow">Manage promotions</span><h2>Saved ads <span className="admin-count">{ads.length}</span></h2></div></div>
                 {ads.length ? <div className="admin-ad-list">{ads.map((ad) => <article className={`admin-ad-card${ad.active ? '' : ' admin-ad-card--hidden'}`} key={ad._id}><div className="admin-ad-card__copy"><div className="admin-ad-card__topline"><h3>{ad.title}</h3><span className={`admin-ad-state${ad.active ? ' admin-ad-state--active' : ''}`}>{ad.active ? 'Live' : 'Hidden'}</span></div><p>{ad.message}</p><div className="admin-ad-card__details">{Number(ad.discountPercent) > 0 && <strong>{ad.discountPercent}% off</strong>}{ad.discountCode && <span>Code: {ad.discountCode}</span>}</div></div><div className="admin-ad-card__actions"><button className="admin-button" type="button" onClick={() => editAd(ad)}>Edit</button><button className="admin-button" type="button" disabled={busy === `ad-${ad._id}`} onClick={() => toggleAd(ad)}>{ad.active ? 'Hide' : 'Publish'}</button><button className="admin-button admin-button--danger" type="button" disabled={busy === `delete-ad-${ad._id}`} onClick={() => removeAd(ad)}>Delete</button></div></article>)}</div> : <div className="admin-empty-state">No ads yet. Add a promotion above to show it on the homepage.</div>}
+              </section>
+            )}
+
+            {activeTab === 'site-settings' && (
+              <section className="admin-section" aria-labelledby="admin-site-settings-title">
+                <div className="admin-section__heading">
+                  <div><span className="admin-section__eyebrow">Storefront content</span><h2 id="admin-site-settings-title">Website settings</h2></div>
+                  <p>Edit public storefront details. Never enter account passwords, API keys, or private credentials here.</p>
+                </div>
+                <form className="admin-form" onSubmit={saveSiteSettings}>
+                  <label>Website name<input required maxLength="80" value={siteSettings.siteName} onChange={(event) => setSiteSettings({ ...siteSettings, siteName: event.target.value })} /></label>
+                  <label>Tagline<input maxLength="160" value={siteSettings.siteTagline} onChange={(event) => setSiteSettings({ ...siteSettings, siteTagline: event.target.value })} /></label>
+                  <label className="admin-form__wide">Website description / search description<textarea rows="2" maxLength="320" value={siteSettings.metaDescription} onChange={(event) => setSiteSettings({ ...siteSettings, metaDescription: event.target.value })} /></label>
+                  <label>About heading<input maxLength="160" value={siteSettings.aboutHeading} onChange={(event) => setSiteSettings({ ...siteSettings, aboutHeading: event.target.value })} /></label>
+                  <label className="admin-form__wide">About content<textarea rows="4" maxLength="12000" value={siteSettings.aboutContent} onChange={(event) => setSiteSettings({ ...siteSettings, aboutContent: event.target.value })} /></label>
+                  <label className="admin-form__wide">More about the store<textarea rows="4" maxLength="12000" value={siteSettings.aboutExtra} onChange={(event) => setSiteSettings({ ...siteSettings, aboutExtra: event.target.value })} /></label>
+                  <label>Contact heading<input maxLength="160" value={siteSettings.contactHeading} onChange={(event) => setSiteSettings({ ...siteSettings, contactHeading: event.target.value })} /></label>
+                  <label>Public contact email<input type="email" maxLength="254" value={siteSettings.contactEmail} onChange={(event) => setSiteSettings({ ...siteSettings, contactEmail: event.target.value })} /></label>
+                  <label>Public contact phone<input type="tel" maxLength="30" value={siteSettings.contactPhone} onChange={(event) => setSiteSettings({ ...siteSettings, contactPhone: event.target.value })} /></label>
+                  <label>Invoice email shown to customers<input type="email" maxLength="254" value={siteSettings.invoiceEmail} onChange={(event) => setSiteSettings({ ...siteSettings, invoiceEmail: event.target.value })} /></label>
+                  <label>Invoice phone shown to customers<input type="tel" maxLength="30" value={siteSettings.invoicePhone} onChange={(event) => setSiteSettings({ ...siteSettings, invoicePhone: event.target.value })} /></label>
+                  <label className="admin-form__wide">Contact page content<textarea rows="3" maxLength="6000" value={siteSettings.contactContent} onChange={(event) => setSiteSettings({ ...siteSettings, contactContent: event.target.value })} /></label>
+                  <label className="admin-form__wide">Return policy<textarea rows="7" maxLength="12000" value={siteSettings.returnPolicy} onChange={(event) => setSiteSettings({ ...siteSettings, returnPolicy: event.target.value })} /></label>
+                  <label className="admin-form__wide">Disclaimer<textarea rows="7" maxLength="12000" value={siteSettings.disclaimer} onChange={(event) => setSiteSettings({ ...siteSettings, disclaimer: event.target.value })} /></label>
+                  <label>UPI ID<input maxLength="256" placeholder="name@bank" value={siteSettings.upiId} onChange={(event) => setSiteSettings({ ...siteSettings, upiId: event.target.value })} /></label>
+                  <label>UPI account holder / payee name<input maxLength="120" value={siteSettings.upiPayeeName} onChange={(event) => setSiteSettings({ ...siteSettings, upiPayeeName: event.target.value })} /></label>
+                  <label className="admin-form__wide">UPI payment instructions<textarea rows="3" maxLength="2000" value={siteSettings.upiInstructions} onChange={(event) => setSiteSettings({ ...siteSettings, upiInstructions: event.target.value })} /></label>
+                  <div className="admin-form__wide admin-empty-state">Manual UPI orders remain pending until you verify the reference in your UPI app and mark payment as paid under Orders. Do not mark an unverified payment as paid.</div>
+                  <div className="admin-form__actions"><button className="admin-button admin-button--primary" type="submit" disabled={busy === 'save-site-settings'}>{busy === 'save-site-settings' ? 'Saving…' : 'Save website settings'}</button></div>
+                </form>
               </section>
             )}
 

@@ -39,6 +39,7 @@ app.use("/api/orders", require('./routes/orderRoutes'));
 app.use("/api/payment", require('./routes/paymentRoutes'));
 app.use("/api/analytics", require('./routes/analyticsRoutes'));
 app.use('/api/ads', require('./routes/adRoutes'));
+app.use('/api/site-settings', require('./routes/siteSettingsRoutes'));
 
 // serve Frontend in production
 if (process.env.NODE_ENV === 'production') {

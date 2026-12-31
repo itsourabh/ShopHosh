@@ -6,6 +6,8 @@ Admins can also resend a PDF invoice from the paid order card in Admin → Order
 
 Every newly created order triggers an email and SMS to registered admin accounts. Online-order alerts are sent when the order is created, before payment is completed.
 
+Admins configure public storefront copy and the manual UPI receiving ID under Admin → Website settings. Customers submit a UPI transaction reference with the order; the order stays unpaid until an admin verifies it and marks it paid. Marking a UPI order paid attempts to email the invoice to the customer. Invoice email/phone settings are public contact details printed on the PDF, not email credentials.
+
 Configure these values in `backend/.env` (never commit real credentials):
 
 - `EMAIL_USER` and `EMAIL_PASS`: Gmail sender and a Google App Password. Enable 2-Step Verification on the Google account and generate an App Password; a normal Gmail account password is rejected by SMTP.

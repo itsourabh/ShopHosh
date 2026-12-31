@@ -11,7 +11,11 @@ const sendNewOrderAlert = async (order) => {
 
     const orderNumber = String(order._id).toUpperCase();
     const isCod = order.paymentMethod === 'cash_on_delivery';
-    const paymentLabel = isCod ? 'COD (payment due on delivery)' : 'Online payment (pending)';
+    const paymentLabel = isCod
+        ? 'COD (payment due on delivery)'
+        : order.paymentMethod === 'upi_manual'
+            ? 'UPI transfer (pending verification)'
+            : 'Online payment (pending)';
     const items = (order.items || [])
         .map((item) => `- ${item.name} x${item.quantity} @ INR ${Number(item.unitPrice).toFixed(2)}`)
         .join('\n');
@@ -37,7 +41,7 @@ const sendNewOrderAlert = async (order) => {
             await sendEmail(
                 emailRecipients.join(', '),
                 `New ShopHosh order #${orderNumber}`,
-                `${message}\nOrder status: ${order.status}\nPayment status: ${isCod ? 'Due on delivery' : order.paymentStatus}\nCustomer: ${customer?.name || 'Customer'} (${customer?.email || 'email unavailable'})\nItems:\n${items}`
+                `${message}\nOrder status: ${order.status}\nPayment status: ${isCod ? 'Due on delivery' : order.paymentStatus}\n${order.paymentReference ? `UPI transaction reference: ${order.paymentReference}\n` : ''}Customer: ${customer?.name || 'Customer'} (${customer?.email || 'email unavailable'})\nItems:\n${items}`
             );
             order.adminEmailAlertSentAt = new Date();
         } catch (error) {

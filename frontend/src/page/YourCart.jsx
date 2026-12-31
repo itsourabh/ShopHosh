@@ -5,6 +5,7 @@ import { clearCart, removeFromCart, updateQuantity } from '../redux/cartSlice';
 import { AuthContext } from '../context/AuthContext';
 import API_BASE_URL from '../config/api';
 import '../style/cart.css';
+import { useSiteSettings } from '../context/SiteSettingsContext';
 
 const studentCheckoutEnabled = process.env.NODE_ENV !== 'production'
   || process.env.REACT_APP_ENABLE_STUDENT_CHECKOUT === 'true';
@@ -54,17 +55,23 @@ const YourCart = () => {
   );
   const dispatch = useDispatch();
   const { user } = useContext(AuthContext);
+  const siteSettings = useSiteSettings();
   const navigate = useNavigate();
   const location = useLocation();
   const [paying, setPaying] = useState(false);
   const [placingCodOrder, setPlacingCodOrder] = useState(false);
+  const [placingUpiOrder, setPlacingUpiOrder] = useState(false);
   const [creatingDemoOrder, setCreatingDemoOrder] = useState(false);
   const [checkoutError, setCheckoutError] = useState('');
   const [shippingAddress, setShippingAddress] = useState('');
+  const [paymentReference, setPaymentReference] = useState('');
   const subtotal = cartItems.reduce(
     (total, item) => total + (Number(item.price) || 0) * (Number(item.quantity) || 0),
     0
   );
+  const upiPaymentLink = siteSettings.upiId
+    ? `upi://pay?pa=${encodeURIComponent(siteSettings.upiId)}&pn=${encodeURIComponent(siteSettings.upiPayeeName || siteSettings.siteName)}&am=${subtotal.toFixed(2)}&cu=INR&tn=${encodeURIComponent(`${siteSettings.siteName || 'ShopHosh'} order`)}`
+    : '';
 
   useEffect(() => {
     if (!user?.token) {
@@ -85,7 +92,7 @@ const YourCart = () => {
       navigate('/login', { state: { from: '/cart' } });
       return;
     }
-    if (!cartItems.length || paying || placingCodOrder || creatingDemoOrder) return;
+    if (!cartItems.length || paying || placingCodOrder || placingUpiOrder || creatingDemoOrder) return;
     if (!shippingAddress.trim()) {
       setCheckoutError('Add a shipping address before checkout.');
       return;
@@ -162,7 +169,7 @@ const YourCart = () => {
       navigate('/login', { state: { from: '/cart' } });
       return;
     }
-    if (!cartItems.length || paying || placingCodOrder || creatingDemoOrder) return;
+    if (!cartItems.length || paying || placingCodOrder || placingUpiOrder || creatingDemoOrder) return;
     if (!shippingAddress.trim()) {
       setCheckoutError('Add a shipping address before placing your order.');
       return;
@@ -201,12 +208,59 @@ const YourCart = () => {
     }
   };
 
+  const handleManualUpiOrder = async () => {
+    if (!user?.token) {
+      navigate('/login', { state: { from: '/cart' } });
+      return;
+    }
+    if (!cartItems.length || paying || placingCodOrder || placingUpiOrder || creatingDemoOrder) return;
+    if (!shippingAddress.trim()) {
+      setCheckoutError('Add a shipping address before placing your order.');
+      return;
+    }
+    if (paymentReference.trim().length < 6) {
+      setCheckoutError('Enter the UPI transaction reference after completing the payment.');
+      return;
+    }
+
+    setPlacingUpiOrder(true);
+    setCheckoutError('');
+    try {
+      await apiRequest('/api/cart', user.token, {
+        method: 'PUT',
+        body: JSON.stringify({
+          items: cartItems.map((item) => ({
+            productId: item.id || item._id,
+            quantity: item.quantity
+          }))
+        })
+      });
+      const order = await apiRequest('/api/orders', user.token, {
+        method: 'POST',
+        body: JSON.stringify({
+          shippingAddress: shippingAddress.trim(),
+          paymentMethod: 'upi_manual',
+          paymentReference: paymentReference.trim()
+        })
+      });
+      dispatch(clearCart());
+      navigate(`/order-success/${order._id}`, {
+        replace: true,
+        state: { manualUpi: true }
+      });
+    } catch (error) {
+      setCheckoutError(error.message || 'Could not place your UPI order.');
+    } finally {
+      setPlacingUpiOrder(false);
+    }
+  };
+
   const handleStudentCheckout = async () => {
     if (!user?.token) {
       navigate('/login', { state: { from: '/cart' } });
       return;
     }
-    if (!cartItems.length || paying || placingCodOrder || creatingDemoOrder) return;
+    if (!cartItems.length || paying || placingCodOrder || placingUpiOrder || creatingDemoOrder) return;
     if (!shippingAddress.trim()) {
       setCheckoutError('Add a shipping address before creating the demo order.');
       return;
@@ -347,16 +401,39 @@ const YourCart = () => {
               <small>This address will be saved with your order.</small>
             </label>
             {checkoutError && <p className="cart-checkout-error" role="alert">{checkoutError}</p>}
-            <button className="cart-pay-button" type="button" onClick={handleProceedToPay} disabled={paying || placingCodOrder || creatingDemoOrder}>
+            <button className="cart-pay-button" type="button" onClick={handleProceedToPay} disabled={paying || placingCodOrder || placingUpiOrder || creatingDemoOrder}>
               {paying ? 'Preparing secure checkout…' : 'Pay online with Razorpay'}
             </button>
-            <button className="cart-pay-button cart-pay-button--secondary" type="button" onClick={handleCashOnDelivery} disabled={paying || placingCodOrder || creatingDemoOrder}>
+            {upiPaymentLink && (
+              <section className="cart-upi-payment" aria-label="Manual UPI payment">
+                <h3>Pay by UPI</h3>
+                <p>{siteSettings.upiInstructions}</p>
+                <p><strong>UPI ID:</strong> <span>{siteSettings.upiId}</span></p>
+                <a className="cart-pay-button cart-pay-button--secondary" href={upiPaymentLink}>Open UPI app · {formatPrice(subtotal)}</a>
+                <label className="cart-shipping-address">
+                  <span>UPI transaction reference</span>
+                  <input
+                    type="text"
+                    maxLength="120"
+                    autoComplete="off"
+                    placeholder="Enter UTR / transaction ID after payment"
+                    value={paymentReference}
+                    onChange={(event) => setPaymentReference(event.target.value)}
+                  />
+                </label>
+                <button className="cart-pay-button" type="button" onClick={handleManualUpiOrder} disabled={paying || placingCodOrder || placingUpiOrder || creatingDemoOrder}>
+                  {placingUpiOrder ? 'Placing order…' : 'Submit UPI payment reference'}
+                </button>
+                <small>Order payment remains pending until the store verifies your reference.</small>
+              </section>
+            )}
+            <button className="cart-pay-button cart-pay-button--secondary" type="button" onClick={handleCashOnDelivery} disabled={paying || placingCodOrder || placingUpiOrder || creatingDemoOrder}>
               {placingCodOrder ? 'Placing order…' : 'Cash on delivery'}
             </button>
             {studentCheckoutEnabled && user?.token && (
               <div className="cart-student-checkout">
                 <span>For classroom demos</span>
-                <button className="cart-demo-button" type="button" onClick={handleStudentCheckout} disabled={paying || placingCodOrder || creatingDemoOrder}>
+                <button className="cart-demo-button" type="button" onClick={handleStudentCheckout} disabled={paying || placingCodOrder || placingUpiOrder || creatingDemoOrder}>
                   {creatingDemoOrder ? 'Creating demo order…' : 'Place student demo order (no payment)'}
                 </button>
               </div>

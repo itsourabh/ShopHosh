@@ -8,12 +8,21 @@ const sendSms = require('../utils/sendSms');
 const sendOrderInvoice = require('../utils/sendOrderInvoice');
 const generateInvoicePdf = require('../utils/invoicePdf');
 const sendNewOrderAlert = require('../utils/sendNewOrderAlert');
+const SiteSettings = require('../model/siteSettingsModel');
 
 const createOrder = async (req, res) => {
     try {
         const paymentMethod = req.body?.paymentMethod || 'razorpay';
-        if (!['razorpay', 'cash_on_delivery'].includes(paymentMethod)) {
+        if (!['razorpay', 'cash_on_delivery', 'upi_manual'].includes(paymentMethod)) {
             return res.status(400).json({ message: 'Invalid payment method' });
+        }
+        const paymentReference = String(req.body?.paymentReference || '').trim();
+        if (paymentMethod === 'upi_manual') {
+            if (paymentReference.length < 6 || paymentReference.length > 120) {
+                return res.status(400).json({ message: 'Enter a valid UPI transaction reference (6 to 120 characters).' });
+            }
+            const settings = await SiteSettings.findOne({ key: 'storefront' }).select('upiId');
+            if (!settings?.upiId) return res.status(409).json({ message: 'Manual UPI payments are not configured. Please choose another payment method.' });
         }
         const shippingAddress = String(req.body?.shippingAddress || req.user.address || '').trim();
         if (!shippingAddress) return res.status(400).json({ message: 'A shipping address is required' });
@@ -27,17 +36,25 @@ const createOrder = async (req, res) => {
             items.push({ product: product._id, name: product.name, unitPrice: product.price, quantity: entry.quantity });
         }
         const total = items.reduce((sum, item) => sum + item.unitPrice * item.quantity, 0);
-        const order = await Order.create({ user: req.user._id, items, total, shippingAddress, paymentMethod });
+        const order = await Order.create({
+            user: req.user._id,
+            items,
+            total,
+            shippingAddress,
+            paymentMethod,
+            ...(paymentMethod === 'upi_manual' ? { paymentReference } : {})
+        });
         let payment;
-        if (paymentMethod === 'cash_on_delivery') {
+        if (paymentMethod === 'cash_on_delivery' || paymentMethod === 'upi_manual') {
             try {
                 payment = await Payment.create({
                     order: order._id,
                     user: req.user._id,
                     amount: order.total,
                     currency: 'INR',
-                    method: 'cash_on_delivery',
-                    status: 'pending'
+                    method: paymentMethod,
+                    status: 'pending',
+                    ...(paymentMethod === 'upi_manual' ? { manualPaymentReference: paymentReference } : {})
                 });
             } catch (error) {
                 await order.deleteOne();
@@ -117,7 +134,8 @@ const downloadInvoice = async (req, res) => {
         }
 
         const payment = await Payment.findOne({ order: order._id }).sort({ createdAt: -1 });
-        const invoice = await generateInvoicePdf(order, order.user, payment);
+        const settings = await SiteSettings.findOne({ key: 'storefront' }).lean();
+        const invoice = await generateInvoicePdf(order, order.user, payment, settings);
         res.set({
             'Content-Type': 'application/pdf',
             'Content-Disposition': `attachment; filename="ShopHosh-Invoice-${order._id}.pdf"`,
@@ -228,6 +246,9 @@ const updateOrderPaymentStatus = async (req, res) => {
         if (!order) return res.status(404).json({ message: 'Order not found' });
         order.paymentStatus = req.body.status;
         order.paymentId = req.body.status === 'paid' ? 'completed' : req.body.status === 'failed' ? 'failed' : 'pending';
+        if (req.body.status === 'paid' && order.paymentMethod === 'upi_manual' && order.status === 'pending') {
+            order.status = 'processing';
+        }
         await order.save();
 
         const payment = await Payment.findOne({ order: order._id }).sort({ createdAt: -1 });
@@ -235,7 +256,18 @@ const updateOrderPaymentStatus = async (req, res) => {
             payment.status = req.body.status;
             await payment.save();
         }
-        return res.json({ message: 'Payment status updated', order });
+        const response = { message: 'Payment status updated', order };
+        if (req.body.status === 'paid' && order.paymentMethod === 'upi_manual' && !order.invoiceEmailSentAt) {
+            try {
+                await sendOrderInvoice(order, payment);
+                response.invoiceEmail = 'sent';
+            } catch (emailError) {
+                console.error('Verified UPI invoice email failed:', emailError.message);
+                response.invoiceEmail = 'failed';
+                response.invoiceEmailError = 'Payment was verified, but the invoice email could not be sent.';
+            }
+        }
+        return res.json(response);
     } catch (error) {
         if (error.name === 'CastError') return res.status(400).json({ message: 'Invalid order ID' });
         return res.status(400).json({ message: error.message || 'Unable to update payment status' });

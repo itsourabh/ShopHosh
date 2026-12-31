@@ -3,6 +3,7 @@ import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import { AuthContext } from '../context/AuthContext';
 import '../style/navbar.css';
+import { useSiteSettings } from '../context/SiteSettingsContext';
 
 const Navbar = () => {
   const [menuOpen, setMenuOpen] = useState(false);
@@ -10,6 +11,7 @@ const Navbar = () => {
     Array.isArray(state.cart?.cartItems) ? state.cart.cartItems : []
   );
   const { user, logout } = useContext(AuthContext);
+  const settings = useSiteSettings();
   const navigate = useNavigate();
   const isAdmin = String(user?.role || user?.accountType || '').toLowerCase() === 'admin';
   const closeMenu = () => setMenuOpen(false);
@@ -26,8 +28,8 @@ const Navbar = () => {
         <Link className="shopnest-brand" to="/" onClick={closeMenu} aria-label="ShopHosh home">
           <span className="shopnest-brand__mark" aria-hidden="true">H</span>
           <span className="shopnest-brand__text">
-            <strong>ShopHosh</strong>
-            <small>good finds, every day</small>
+            <strong>{settings.siteName || 'ShopHosh'}</strong>
+            <small>{settings.siteTagline}</small>
           </span>
         </Link>
 

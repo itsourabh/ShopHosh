@@ -19,10 +19,13 @@ import Admin from './admin/Admin';
 import Orders from './page/Orders';
 import OrderSuccess from './page/orderSuccess';
 import ForgotPassword from './page/ForgotPassword';
+import Contact from './page/Contact';
+import { SiteSettingsProvider } from './context/SiteSettingsContext';
 
 
 function APP() {
   return (
+    <SiteSettingsProvider>
     <Router>
         <Navbar />
                 <Routes>
@@ -43,10 +46,12 @@ function APP() {
                     <Route path="/about" element={<AboutUs />} />
                     <Route path="/return-policy" element={<ReturnPolicy />} />
                     <Route path="/disclaimer" element={<Disclaimer />} />
+                    <Route path="/contact" element={<Contact />} />
                     <Route path="/admin" element={<Admin />} />
                 </Routes>
         <Footer/>
     </Router>
+    </SiteSettingsProvider>
   );
 }
 

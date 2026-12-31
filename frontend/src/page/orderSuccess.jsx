@@ -80,6 +80,7 @@ const OrderSuccess = () => {
     || location.state?.paymentSuccess;
   const isCashOnDelivery = order?.paymentMethod === 'cash_on_delivery'
     || location.state?.cashOnDelivery;
+  const isManualUpi = order?.paymentMethod === 'upi_manual' || location.state?.manualUpi;
 
   return (
     <main className="order-success-page">
@@ -92,6 +93,8 @@ const OrderSuccess = () => {
             ? 'Your payment was verified and your order is confirmed.'
             : isCashOnDelivery
               ? 'Your order is confirmed. Download your invoice below and pay the delivery agent when it arrives.'
+            : isManualUpi
+              ? 'Your order and UPI reference are submitted. Payment stays pending until the store verifies the transfer.'
             : isStudentDemo
               ? 'No payment was collected. This classroom demo order is saved with payment pending.'
               : 'Your order is saved. Payment is still pending.'}
@@ -103,6 +106,7 @@ const OrderSuccess = () => {
             <div><span>Order total</span><strong>{formatPrice(order.total)}</strong></div>
             <div><span>Order status</span><strong className="order-success-capitalize">{order.status || 'pending'}</strong></div>
             <div><span>Payment status</span><strong className="order-success-capitalize">{order.paymentStatus || (order.paymentId === 'completed' ? 'paid' : order.paymentId || 'pending')}</strong></div>
+            {order.paymentMethod === 'upi_manual' && <div><span>UPI transaction reference</span><strong>{order.paymentReference || 'Not provided'}</strong></div>}
             <div><span>Shipping address</span><strong>{order.shippingAddress || 'No shipping address saved'}</strong></div>
             {order.trackingId && <div><span>Carrier tracking ID</span><strong>{order.trackingId}</strong></div>}
           </>}
@@ -111,7 +115,7 @@ const OrderSuccess = () => {
         </div>}
 
         <div className="order-success-actions">
-          {isCashOnDelivery && order && <button className="order-success-secondary" type="button" onClick={downloadInvoice} disabled={invoiceLoading}>
+          {(isCashOnDelivery || isPaid) && order && <button className="order-success-secondary" type="button" onClick={downloadInvoice} disabled={invoiceLoading}>
             {invoiceLoading ? 'Preparing invoice…' : 'Download invoice PDF'}
           </button>}
           <Link className="order-success-primary" to="/orders">Track my order</Link>

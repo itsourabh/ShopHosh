@@ -8,7 +8,7 @@ const formatCurrency = (amount) => new Intl.NumberFormat('en-IN', {
 
 const formatDate = (date) => new Date(date || Date.now()).toLocaleDateString('en-IN');
 
-const generateInvoicePdf = (order, user, payment) => new Promise((resolve, reject) => {
+const generateInvoicePdf = (order, user, payment, settings = {}) => new Promise((resolve, reject) => {
     const document = new PDFDocument({ size: 'A4', margin: 42 });
     const chunks = [];
     const pageWidth = document.page.width;
@@ -31,11 +31,15 @@ const generateInvoicePdf = (order, user, payment) => new Promise((resolve, rejec
         document.fillColor('#ffffff').font('Helvetica-Bold').fontSize(27)
             .text(continued ? 'INVOICE (CONTINUED)' : 'INVOICE', margin, 34, { width: 290 });
         document.font('Helvetica-Bold').fontSize(12)
-            .text('ShopHosh', pageWidth - 242, 25, { width: 200, align: 'right' });
+            .text(settings.siteName || 'ShopHosh', pageWidth - 242, 25, { width: 200, align: 'right' });
         document.font('Helvetica').fontSize(9)
-            .text('GOOD FINDS, EVERY DAY', pageWidth - 242, 43, { width: 200, align: 'right' });
-        if (process.env.EMAIL_USER) {
-            document.text(process.env.EMAIL_USER, pageWidth - 242, 60, { width: 200, align: 'right' });
+            .text(settings.siteTagline || 'GOOD FINDS, EVERY DAY', pageWidth - 242, 43, { width: 200, align: 'right' });
+        const invoiceEmail = settings.invoiceEmail || process.env.EMAIL_USER;
+        if (invoiceEmail) {
+            document.text(invoiceEmail, pageWidth - 242, 60, { width: 200, align: 'right' });
+        }
+        if (settings.invoicePhone) {
+            document.text(settings.invoicePhone, pageWidth - 242, 74, { width: 200, align: 'right' });
         }
         document.restore();
     };
