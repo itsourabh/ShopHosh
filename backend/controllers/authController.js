@@ -110,6 +110,60 @@ const resendEmailOtp = async (req, res) => {
     }
 };
 
+const requestPasswordReset = async (req, res) => {
+    const { email } = req.body || {};
+    if (!email) return res.status(400).json({ message: 'Email is required' });
+    try {
+        const user = await User.findOne({ email: email.trim().toLowerCase() });
+        if (!user) return res.status(404).json({ message: 'Account not found' });
+        if (!user.verified) return res.status(400).json({ message: 'Please verify your email before resetting your password.' });
+        if (user.emailOtpSentAt && Date.now() - user.emailOtpSentAt.getTime() < 60 * 1000) {
+            return res.status(429).json({ message: 'Wait a minute before requesting another code.' });
+        }
+        await sendVerificationCode(user, createEmailOtp());
+        return res.json({ message: 'A password reset code has been sent to your email.' });
+    } catch (error) {
+        console.error('Password reset request failed:', error.message);
+        return res.status(500).json({ message: 'Unable to send a reset code' });
+    }
+};
+
+const resetPassword = async (req, res) => {
+    const { email, otp, password } = req.body || {};
+    if (!email || !/^\d{6}$/.test(String(otp || '')) || !password) {
+        return res.status(400).json({ message: 'Email, a 6-digit code, and a new password are required' });
+    }
+    if (String(password).length < 8) {
+        return res.status(400).json({ message: 'Password must be at least 8 characters long' });
+    }
+    try {
+        const user = await User.findOne({ email: email.trim().toLowerCase() }).select('+emailOtpHash');
+        if (!user) return res.status(404).json({ message: 'Account not found' });
+        if (!user.emailOtpHash || !user.emailOtpExpiresAt || user.emailOtpExpiresAt < new Date()) {
+            return res.status(400).json({ message: 'Code expired. Request a new reset code.' });
+        }
+        if (user.emailOtpAttempts >= 5) {
+            return res.status(429).json({ message: 'Too many incorrect attempts. Request a new code.' });
+        }
+        const expected = Buffer.from(user.emailOtpHash, 'hex');
+        const received = Buffer.from(hashEmailOtp(String(otp)), 'hex');
+        if (expected.length !== received.length || !crypto.timingSafeEqual(expected, received)) {
+            user.emailOtpAttempts += 1;
+            await user.save();
+            return res.status(400).json({ message: 'Incorrect reset code' });
+        }
+        user.password = await bcrypt.hash(password, 12);
+        user.emailOtpHash = undefined;
+        user.emailOtpExpiresAt = undefined;
+        user.emailOtpAttempts = 0;
+        await user.save();
+        return res.json({ message: 'Password updated successfully. You can now log in.' });
+    } catch (error) {
+        console.error('Password reset failed:', error.message);
+        return res.status(500).json({ message: 'Unable to reset password' });
+    }
+};
+
 const getUsers = async (req, res) => {
     try{
         const users = await User.find({}).select("-password");
@@ -299,4 +353,4 @@ const updateProfile = async (req, res) => {
     }
 };
 
-module.exports = { registerUser, loginUser, verifyEmailOtp, resendEmailOtp, getUsers, createManagedUser, updateManagedUser, deleteManagedUser, logoutUser, getProfile, updateProfile };
+module.exports = { registerUser, loginUser, verifyEmailOtp, resendEmailOtp, requestPasswordReset, resetPassword, getUsers, createManagedUser, updateManagedUser, deleteManagedUser, logoutUser, getProfile, updateProfile };

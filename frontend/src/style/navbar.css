@@ -1,0 +1,274 @@
+.site-header {
+  position: sticky;
+  z-index: 1000;
+  top: 0;
+  width: 100%;
+  border-bottom: 1px solid #eceeea;
+  background: rgba(255, 255, 255, 0.94);
+  box-shadow: 0 5px 24px rgba(25, 38, 31, 0.045);
+  backdrop-filter: blur(14px);
+}
+
+.site-header__inner {
+  display: flex;
+  width: min(1180px, calc(100% - 48px));
+  min-height: 78px;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0 auto;
+  gap: 36px;
+}
+
+.shopnest-brand {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 11px;
+  color: #17251e;
+  text-decoration: none;
+}
+
+.shopnest-brand__mark {
+  display: grid;
+  width: 42px;
+  height: 42px;
+  place-items: center;
+  border-radius: 14px;
+  background: linear-gradient(145deg, #f2a64b, #e77942);
+  box-shadow: 0 6px 14px rgba(222, 119, 66, 0.22);
+  color: #fff;
+  font-size: 27px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.shopnest-brand__text {
+  display: grid;
+  gap: 1px;
+}
+
+.shopnest-brand__text strong {
+  font-size: 21px;
+  font-weight: 750;
+  letter-spacing: -0.8px;
+  line-height: 1.1;
+}
+
+.shopnest-brand__text small {
+  color: #89918b;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+
+.site-nav,
+.site-nav__links,
+.site-nav__account {
+  display: flex;
+  align-items: center;
+}
+
+.site-nav {
+  flex: 1;
+  justify-content: space-between;
+  gap: 30px;
+}
+
+.site-nav__links {
+  gap: 7px;
+}
+
+.site-nav a {
+  color: #5d6861;
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+  transition: color 160ms ease, background-color 160ms ease, transform 160ms ease;
+}
+
+.site-nav__links a {
+  padding: 10px 14px;
+  border-radius: 10px;
+}
+
+.site-nav__links a:hover,
+.site-nav__links a.active {
+  background: #f2f6f1;
+  color: #347454;
+}
+
+.site-nav__links a.nav-admin {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  border: 1px solid #f0d6bb;
+  background: #fff8ef;
+  color: #9a5b20;
+  font-weight: 750;
+}
+
+.site-nav__links a.nav-admin::before {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #e99043;
+  content: '';
+}
+
+.site-nav__links a.nav-admin:hover,
+.site-nav__links a.nav-admin.active {
+  border-color: #e9bd91;
+  background: #fff1df;
+  color: #814714;
+}
+
+.site-nav__account {
+  gap: 10px;
+}
+
+.nav-greeting {
+  max-width: 210px;
+  overflow: hidden;
+  color: #718075;
+  font-size: 0.84rem;
+  font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.nav-greeting--admin {
+  color: #9a5b20;
+  font-weight: 750;
+}
+
+.site-nav__account .nav-login {
+  padding: 10px 14px;
+  border: 0;
+  background: transparent;
+  color: #34433a;
+  cursor: pointer;
+  font: inherit;
+}
+
+.site-nav__account .nav-login:hover {
+  color: #347454;
+}
+
+.site-nav__account .nav-signup {
+  padding: 11px 17px;
+  border: 1px solid #347454;
+  border-radius: 11px;
+  background: #347454;
+  box-shadow: 0 5px 12px rgba(52, 116, 84, 0.15);
+  color: #fff;
+}
+
+.site-nav__account .nav-signup:hover {
+  transform: translateY(-1px);
+  border-color: #286344;
+  background: #286344;
+}
+
+.cart-count {
+  display: inline-grid;
+  min-width: 20px;
+  height: 20px;
+  place-items: center;
+  margin-left: 3px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: #e6f0e8;
+  color: #347454;
+  font-size: 11px;
+}
+
+.nav-toggle {
+  display: none;
+  width: 42px;
+  height: 42px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  border: 1px solid #e4e9e4;
+  border-radius: 11px;
+  background: #fff;
+  cursor: pointer;
+}
+
+.nav-toggle span {
+  width: 18px;
+  height: 2px;
+  border-radius: 2px;
+  background: #34433a;
+  transition: transform 160ms ease, opacity 160ms ease;
+}
+
+.nav-toggle.is-open span:first-child {
+  transform: translateY(7px) rotate(45deg);
+}
+
+.nav-toggle.is-open span:nth-child(2) {
+  opacity: 0;
+}
+
+.nav-toggle.is-open span:last-child {
+  transform: translateY(-7px) rotate(-45deg);
+}
+
+@media (max-width: 760px) {
+  .site-header__inner {
+    width: calc(100% - 32px);
+    min-height: 68px;
+    flex-wrap: wrap;
+    gap: 0;
+  }
+
+  .shopnest-brand__mark {
+    width: 39px;
+    height: 39px;
+    border-radius: 12px;
+  }
+
+  .nav-toggle {
+    display: flex;
+  }
+
+  .site-nav {
+    display: none;
+    width: 100%;
+    flex: 0 0 100%;
+    align-items: stretch;
+    padding: 8px 0 17px;
+  }
+
+  .site-nav.is-open {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .site-nav__links,
+  .site-nav__account {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .site-nav__links a,
+  .site-nav__account a {
+    padding: 12px 14px;
+  }
+
+  .site-nav__account .nav-signup {
+    text-align: center;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .site-nav a,
+  .nav-toggle span {
+    transition: none;
+  }
+}

@@ -15,6 +15,10 @@ const orderSchema = new mongoose.Schema({
     status: { type: String, enum: ['pending', 'processing', 'shipping', 'shipped', 'delivered', 'cancelled'], default: 'pending' },
     paymentStatus: { type: String, enum: ['pending', 'processing', 'paid', 'failed', 'refunded'], default: 'pending' },
     paymentId: { type: String, enum: ['pending', 'completed', 'failed'], default: 'pending' },
+    trackingId: { type: String, trim: true, maxlength: 120, default: '' },
+    invoiceEmailSentAt: { type: Date },
+    trackingEmailSentAt: { type: Date },
+    trackingSmsSentAt: { type: Date },
     hiddenFromUser: { type: Boolean, default: false },
 }, { timestamps: true });
 

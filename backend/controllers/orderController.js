@@ -2,7 +2,10 @@ const Order = require('../model/orderModel');
 const Product = require('../model/productModel');
 const Cart = require('../model/cartModel');
 const Payment = require('../model/paymentModel');
+const User = require('../model/User');
 const sendEmail = require('../utils/sendMail');
+const sendSms = require('../utils/sendSms');
+const sendOrderInvoice = require('../utils/sendOrderInvoice');
 
 const createOrder = async (req, res) => {
     try {
@@ -68,15 +71,88 @@ const getOrderById = async (req, res) => {
     }
 };
 
+const sendInvoice = async (req, res) => {
+    try {
+        const order = await Order.findById(req.params.id)
+            .populate('user', 'name email address');
+        if (!order) return res.status(404).json({ message: 'Order not found' });
+        if (order.paymentStatus !== 'paid' && order.paymentId !== 'completed') {
+            return res.status(409).json({ message: 'An invoice can only be sent for a paid order.' });
+        }
+
+        const payment = await Payment.findOne({ order: order._id, status: 'paid' })
+            .sort({ createdAt: -1 });
+        const email = await sendOrderInvoice(order, payment);
+        return res.json({ message: `Invoice sent to ${email}.` });
+    } catch (error) {
+        if (error.name === 'CastError') return res.status(400).json({ message: 'Invalid order ID' });
+        console.error('Admin invoice send failed:', error.message);
+        return res.status(500).json({ message: error.message || 'Unable to send invoice' });
+    }
+};
+
 const updateOrderStatus = async (req, res) => {
     try {
         const allowedStatuses = ['pending', 'processing', 'shipping', 'shipped', 'delivered', 'cancelled'];
         if (!allowedStatuses.includes(req.body.status)) {
             return res.status(400).json({ message: 'Invalid order status' });
         }
-        const order = await Order.findByIdAndUpdate(req.params.id, { status: req.body.status }, { returnDocument: 'after', runValidators: true });
+        const order = await Order.findById(req.params.id);
         if (!order) return res.status(404).json({ message: 'Order not found' });
-        return res.json(order);
+        const oldTrackingId = order.trackingId || '';
+        const trackingId = typeof req.body.trackingId === 'string'
+            ? req.body.trackingId.trim() || oldTrackingId
+            : oldTrackingId;
+        if (req.body.status === 'shipped' && !trackingId) {
+            return res.status(400).json({ message: 'Enter the carrier tracking ID before marking this order shipped.' });
+        }
+
+        order.status = req.body.status;
+        if (trackingId !== oldTrackingId) {
+            order.trackingId = trackingId;
+            order.trackingEmailSentAt = undefined;
+            order.trackingSmsSentAt = undefined;
+        }
+        await order.save();
+
+        const notificationErrors = [];
+        if (order.status === 'shipped' && order.trackingId) {
+            const customer = await User.findById(order.user).select('name email mobileNumber');
+            const message = `Your ShopHosh order #${String(order._id).slice(-8).toUpperCase()} has shipped. Tracking ID: ${order.trackingId}`;
+            if (!order.trackingEmailSentAt) {
+                try {
+                    if (!customer?.email) throw new Error('Customer email is missing.');
+                    await sendEmail(
+                        customer.email,
+                        `Your ShopHosh order has shipped`,
+                        `Hi ${customer.name || 'Customer'},\n\n${message}\n\nThank you for shopping with ShopHosh.`
+                    );
+                    order.trackingEmailSentAt = new Date();
+                } catch (emailError) {
+                    const detail = emailError.message || 'Email could not be sent.';
+                    console.error('Order tracking email failed:', detail);
+                    notificationErrors.push(`Tracking email failed: ${detail}`);
+                }
+            }
+            if (!order.trackingSmsSentAt) {
+                try {
+                    if (!customer?.mobileNumber) throw new Error('Customer mobile number is missing.');
+                    await sendSms(customer.mobileNumber, message);
+                    order.trackingSmsSentAt = new Date();
+                } catch (smsError) {
+                    const detail = smsError.message || 'SMS could not be sent.';
+                    console.error('Order tracking SMS failed:', detail);
+                    notificationErrors.push(`Tracking SMS failed: ${detail}`);
+                }
+            }
+            await order.save();
+        }
+
+        return res.json({
+            message: 'Order status updated.',
+            order,
+            notificationErrors
+        });
     } catch (error) {
         return res.status(400).json({ message: error.message });
     }
@@ -130,4 +206,4 @@ const deleteOrder = async (req, res) => {
     }
 }
 
-module.exports = { createOrder, getOrders, getOrderById, sendOrderConfirmationEmail, updateOrderStatus, updateOrderPaymentStatus, deleteOrder };
+module.exports = { createOrder, getOrders, getOrderById, sendInvoice, sendOrderConfirmationEmail, updateOrderStatus, updateOrderPaymentStatus, deleteOrder };

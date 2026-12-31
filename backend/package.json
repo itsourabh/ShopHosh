@@ -11,7 +11,7 @@
   "main": "index.js",
   "scripts": {
     "start": "node index.js",
-    "dev":"nodemon index.js",
+    "dev": "nodemon index.js",
     "seed": "node seed.js"
   },
   "dependencies": {
@@ -25,7 +25,9 @@
     "mongoose": "^9.13.6",
     "multer": "^2.5.0",
     "nodemailer": "^11.1.0",
-    "razorpay": "^2.9.9"
+    "pdfkit": "^0.21.0",
+    "razorpay": "^2.9.9",
+    "twilio": "^6.4.1"
   },
   "devDependencies": {
     "nodemon": "^3.1.14"

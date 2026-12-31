@@ -2,6 +2,7 @@ const crypto = require('crypto');
 const Razorpay = require('razorpay');
 const Order = require('../model/orderModel');
 const Payment = require('../model/paymentModel');
+const sendOrderInvoice = require('../utils/sendOrderInvoice');
 
 const createPayment = async (req, res) => {
     const { orderId } = req.body || {};
@@ -97,14 +98,36 @@ const verifyPayment = async (req, res) => {
         payment.razorpayPaymentId = razorpay_payment_id;
         await payment.save();
 
-        const order = await Order.findOne({ _id: orderId, user: req.user._id });
+        const order = await Order.findOne({ _id: orderId, user: req.user._id })
+            .populate('user', 'name email mobileNumber address');
         if (!order) return res.status(404).json({ message: 'Order not found' });
         order.paymentId = 'completed';
         order.paymentStatus = 'paid';
-        order.status = 'processing';
+        if (order.status === 'pending') order.status = 'processing';
         await order.save();
 
-        return res.json({ message: 'Payment verified successfully', payment });
+        let invoiceEmailStatus = order.invoiceEmailSentAt ? 'already_sent' : 'failed';
+        let invoiceEmailError = '';
+        if (!order.invoiceEmailSentAt) {
+            try {
+                await sendOrderInvoice(order, payment);
+                invoiceEmailStatus = 'sent';
+            } catch (emailError) {
+                invoiceEmailError = emailError.message || 'Invoice email could not be sent.';
+                console.error('Invoice email failed:', invoiceEmailError);
+            }
+        }
+
+        return res.json({
+            message: invoiceEmailStatus === 'failed'
+                ? 'Payment verified, but the invoice email could not be sent.'
+                : 'Payment verified successfully. The invoice was emailed.',
+            payment,
+            notifications: {
+                invoiceEmail: invoiceEmailStatus,
+                ...(invoiceEmailError ? { invoiceEmailError } : {})
+            }
+        });
     } catch (error) {
         console.error('Razorpay verification failed:', error.message);
         return res.status(400).json({ message: 'Unable to verify payment' });
