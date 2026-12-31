@@ -35,7 +35,13 @@ const CreateAccount = () => {
         throw new Error(data.message || 'Unable to create your account. Please try again.');
       }
 
-      navigate('/verify-email', { state: { email: data.email || email.trim(), from: location.state?.from } });
+      navigate('/verify-email', {
+        state: {
+          email: data.email || email.trim(),
+          from: location.state?.from,
+          notice: data.message
+        }
+      });
     } catch (requestError) {
       setError(requestError.message || 'Could not connect to the server. Please try again.');
     } finally {

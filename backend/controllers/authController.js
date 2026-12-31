@@ -13,17 +13,31 @@ const createToken = (user) => jwt.sign(
 const createEmailOtp = () => crypto.randomInt(100000, 1000000).toString();
 const hashEmailOtp = (otp) => crypto.createHash('sha256').update(otp).digest('hex');
 
-const sendVerificationCode = async (user, otp) => {
+const sendVerificationCode = async (user, otp, { waitForDelivery = true } = {}) => {
     user.emailOtpHash = hashEmailOtp(otp);
     user.emailOtpExpiresAt = new Date(Date.now() + 10 * 60 * 1000);
     user.emailOtpAttempts = 0;
     user.emailOtpSentAt = new Date();
     await user.save();
-    await sendEmail(
+    const delivery = sendEmail(
         user.email,
         'Your ShopHosh verification code',
         `Hi ${user.name},\n\nYour ShopHosh verification code is ${otp}. It expires in 10 minutes.`
     );
+    if (waitForDelivery) {
+        await delivery;
+        return;
+    }
+
+    delivery.catch((error) => {
+        console.error('Registration verification email failed:', error.message);
+        return User.updateOne(
+            { _id: user._id, emailOtpHash: hashEmailOtp(otp) },
+            { $set: { emailOtpSentAt: null } }
+        ).catch((updateError) => {
+            console.error('Resetting verification email cooldown failed:', updateError.message);
+        });
+    });
 };
 
 const registerUser = async (req, res) => {
@@ -43,9 +57,9 @@ const registerUser = async (req, res) => {
         user.name = name.trim();
         user.password = hashedPassword;
         user.verified = false;
-        await sendVerificationCode(user, createEmailOtp());
+        await sendVerificationCode(user, createEmailOtp(), { waitForDelivery: false });
         return res.status(201).json({
-            message: 'Account created. Check your email for the verification code.',
+            message: 'Account setup is ready. Your verification code is being sent; if it does not arrive, use Resend code.',
             email: user.email,
             requiresVerification: true
         });

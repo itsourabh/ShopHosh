@@ -8,7 +8,7 @@ const LoginOtpVerification = () => {
   const navigate = useNavigate();
   const [email, setEmail] = useState(location.state?.email || '');
   const [otp, setOtp] = useState('');
-  const [message, setMessage] = useState('');
+  const [message, setMessage] = useState(location.state?.notice || '');
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [verified, setVerified] = useState(false);

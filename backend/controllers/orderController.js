@@ -63,14 +63,15 @@ const createOrder = async (req, res) => {
         }
         cart.items = [];
         await cart.save();
-        try {
-            const notificationErrors = await sendNewOrderAlert(order);
+        sendNewOrderAlert(order)
+            .then((notificationErrors) => {
             if (notificationErrors.length) {
                 console.error('New-order admin notification issues:', notificationErrors.join(' '));
             }
-        } catch (notificationError) {
-            console.error('New-order admin alert failed:', notificationError.message);
-        }
+            })
+            .catch((notificationError) => {
+                console.error('New-order admin alert failed:', notificationError.message);
+            });
         return res.status(201).json(order);
     } catch (error) {
         return res.status(400).json({ message: error.message });
