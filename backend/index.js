@@ -1,9 +1,10 @@
 const express = require("express");
 const cors = require("cors");
 const dotenv = require("dotenv");
+const path = require('path');
 const authRoutes = require("./routes/authRoutes");
 
-dotenv.config({ override: true });
+dotenv.config({ path: path.join(__dirname, '.env'), override: true });
 
 const connectDB = require("./config/db");
 
@@ -41,7 +42,6 @@ app.use('/api/ads', require('./routes/adRoutes'));
 
 // serve Frontend in production
 if (process.env.NODE_ENV === 'production') {
-    const path = require('path');
     app.use(express.static(path.join(__dirname, '../frontend/build')));
     app.get('*', (req, res) => {
         res.sendFile(path.resolve(__dirname, '../frontend/build', 'index.html'));

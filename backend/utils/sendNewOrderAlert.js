@@ -17,8 +17,20 @@ const sendNewOrderAlert = async (order) => {
         .join('\n');
     const message = `New ShopHosh order #${orderNumber}: INR ${Number(order.total).toFixed(2)} via ${paymentLabel}.`;
     const errors = [];
-    const emailRecipients = [...new Set(admins.map((admin) => admin.email).filter(Boolean))];
-    const phoneRecipients = [...new Set(admins.map((admin) => admin.mobileNumber).filter(Boolean))];
+    const configuredEmails = (process.env.ADMIN_NOTIFICATION_EMAIL || process.env.EMAIL_USER || '')
+        .split(',')
+        .map((email) => email.trim())
+        .filter(Boolean);
+    const configuredPhones = (process.env.ADMIN_NOTIFICATION_PHONE || '')
+        .split(',')
+        .map((phone) => phone.trim())
+        .filter(Boolean);
+    const emailRecipients = [...new Set(
+        configuredEmails.length ? configuredEmails : admins.map((admin) => admin.email).filter(Boolean)
+    )];
+    const phoneRecipients = [...new Set(
+        configuredPhones.length ? configuredPhones : admins.map((admin) => admin.mobileNumber).filter(Boolean)
+    )];
 
     if (emailRecipients.length) {
         try {
@@ -51,7 +63,7 @@ const sendNewOrderAlert = async (order) => {
             order.adminSmsAlertSentAt = new Date();
         }
     } else {
-        errors.push('No admin mobile number is configured.');
+        console.info('New-order admin SMS skipped: add ADMIN_NOTIFICATION_PHONE or a mobile number to an admin profile to enable it.');
     }
 
     await order.save();
