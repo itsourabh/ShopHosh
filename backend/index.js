@@ -12,7 +12,7 @@ const app = express();
     
 app.use(cors(
     {
-        origin: ["http://localhost:3000", 'http://127.0.0.1:3000', 'https://shopnest.vercel.app'],
+        origin: ["http://localhost:3000", 'http://127.0.0.1:3000', 'https://shopnest.vercel.app', 'https://shop-hosh.vercel.app'],
         methods: ["GET", "POST", "PUT", "PATCH", "DELETE"],
         allowedHeaders: ["Content-Type", "Authorization"],
         credentials: true,
