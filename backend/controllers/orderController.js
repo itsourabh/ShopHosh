@@ -7,6 +7,7 @@ const sendEmail = require('../utils/sendMail');
 const sendSms = require('../utils/sendSms');
 const sendOrderInvoice = require('../utils/sendOrderInvoice');
 const generateInvoicePdf = require('../utils/invoicePdf');
+const sendNewOrderAlert = require('../utils/sendNewOrderAlert');
 
 const createOrder = async (req, res) => {
     try {
@@ -45,6 +46,14 @@ const createOrder = async (req, res) => {
         }
         cart.items = [];
         await cart.save();
+        try {
+            const notificationErrors = await sendNewOrderAlert(order);
+            if (notificationErrors.length) {
+                console.error('New-order admin notification issues:', notificationErrors.join(' '));
+            }
+        } catch (notificationError) {
+            console.error('New-order admin alert failed:', notificationError.message);
+        }
         return res.status(201).json(order);
     } catch (error) {
         return res.status(400).json({ message: error.message });

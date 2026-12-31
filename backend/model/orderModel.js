@@ -20,6 +20,8 @@ const orderSchema = new mongoose.Schema({
     invoiceEmailSentAt: { type: Date },
     trackingEmailSentAt: { type: Date },
     trackingSmsSentAt: { type: Date },
+    adminEmailAlertSentAt: { type: Date },
+    adminSmsAlertSentAt: { type: Date },
     hiddenFromUser: { type: Boolean, default: false },
 }, { timestamps: true });
 
